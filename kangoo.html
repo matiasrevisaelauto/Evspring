@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Escáner Kangoo Z.E.</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+</head>
+<body>
+<style>
+/* Layout: one column (max 760px) of role-based panels; results read top-down: veredicto → comprobaciones → detalle → datos crudos. */
+:root {
+  --bg: #eef2f4;
+  --surface: #ffffff;
+  --surface-2: #e4eaee;
+  --fg: #16202a;
+  --fg-2: #5a6873;
+  --line: #d3dce2;
+  --accent: #0b5c73;
+  --accent-fg: #ffffff;
+  --accent-soft: #d8ecf2;
+  --ok: #2e7d32;
+  --warn: #e65100;
+  --crit: #d32f2f;
+  --ok-soft: #e3f1e4;
+  --warn-soft: #fbe9dc;
+  --crit-soft: #f9e0e0;
+  --chart-pos: #2a78d6;
+  --chart-neg: #e34948;
+  --chart-mid: #c9d2d8;
+  --font-display: 'Barlow', 'Arial Narrow', Arial, sans-serif;
+  --font-body: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1519; --surface: #161e24; --surface-2: #1f2a31; --fg: #e6ecef; --fg-2: #9aa8b2; --line: #2b3842;
+    --accent: #5cc3dc; --accent-fg: #06232b; --accent-soft: #163640;
+    --ok: #6fc273; --warn: #ffa040; --crit: #ef6b6b; --ok-soft: #1b3320; --warn-soft: #3a2614; --crit-soft: #3d1c1c;
+    --chart-pos: #3987e5; --chart-neg: #e66767; --chart-mid: #3a464f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1519; --surface: #161e24; --surface-2: #1f2a31; --fg: #e6ecef; --fg-2: #9aa8b2; --line: #2b3842;
+  --accent: #5cc3dc; --accent-fg: #06232b; --accent-soft: #163640;
+  --ok: #6fc273; --warn: #ffa040; --crit: #ef6b6b; --ok-soft: #1b3320; --warn-soft: #3a2614; --crit-soft: #3d1c1c;
+  --chart-pos: #3987e5; --chart-neg: #e66767; --chart-mid: #3a464f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45; -webkit-text-size-adjust: 100%; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--surface); border-bottom: 1px solid var(--line); }
+.topbar .in { max-width: 760px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { display: flex; flex-direction: column; min-width: 0; }
+.brand .eyebrow { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-2); font-weight: 600; }
+.brand .name { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 1.1; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--surface-2); color: var(--fg-2); }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.crit { background: var(--crit-soft); color: var(--crit); }
+.pill.accent { background: var(--accent-soft); color: var(--accent); }
+main { max-width: 760px; margin: 0 auto; padding-block: 16px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel h2 { font-family: var(--font-display); font-weight: 600; font-size: 19px; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+.panel h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-2); margin: 0; font-weight: 600; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.muted { color: var(--fg-2); font-size: 13px; }
+.small { font-size: 12px; }
+button { font: inherit; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); border-radius: 10px; padding: 10px 14px; font-weight: 600; cursor: pointer; min-height: 44px; }
+.btn:hover { filter: brightness(.97); }
+.btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn.big { width: 100%; font-size: 17px; min-height: 52px; font-family: var(--font-display); letter-spacing: .02em; }
+.btn:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+.btn.sm { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--fg-2); text-transform: uppercase; letter-spacing: .06em; min-width: 0; }
+input[type=text], input[type=number], select, textarea { font: inherit; font-size: 15px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%; min-width: 0; text-transform: none; letter-spacing: 0; font-weight: 400; }
+textarea { font-family: var(--font-mono); font-size: 12px; line-height: 1.4; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.notice { border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; background: var(--surface-2); }
+.notice.warn { background: var(--warn-soft); color: var(--fg); border-left: 4px solid var(--warn); }
+.notice.crit { background: var(--crit-soft); border-left: 4px solid var(--crit); }
+.notice.ok { background: var(--ok-soft); border-left: 4px solid var(--ok); }
+.notice.accent { background: var(--accent-soft); border-left: 4px solid var(--accent); }
+.mono { font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
+code { font-family: var(--font-mono); font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.progress { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.progress > div { height: 100%; width: 0%; background: var(--accent); transition: width .2s; }
+.live { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.live .tile { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.live .tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--fg-2); font-weight: 600; }
+.live .tile .v { font-family: var(--font-display); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.live .tile .v small { font-family: var(--font-body); font-size: 12px; font-weight: 500; color: var(--fg-2); margin-left: 3px; }
+/* hero */
+.hero { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }
+@media (max-width: 480px) { .hero { grid-template-columns: 1fr; } }
+.soh { display: flex; flex-direction: column; gap: 2px; }
+.soh .big { font-family: var(--font-display); font-weight: 700; font-size: 76px; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.soh .big small { font-size: 28px; font-weight: 600; margin-left: 4px; color: var(--fg-2); }
+.verdict { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+.verdict .label { font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1; letter-spacing: .01em; }
+.verdict.ok .label, .verdict.ok .bands div.on { color: var(--ok); background-color: var(--ok); } .verdict.warn .label, .verdict.warn .bands div.on { color: var(--warn); background-color: var(--warn); } .verdict.crit .label, .verdict.crit .bands div.on { color: var(--crit); background-color: var(--crit); }
+.verdict .label { background-color: transparent !important; }
+.bands { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.bands div { height: 10px; border-radius: 3px; background: var(--surface-2); position: relative; }
+.bands div.on { background: currentColor; }
+.bands-labels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; font-size: 10px; color: var(--fg-2); text-align: center; }
+.kv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 6px 14px; font-size: 14px; }
+.kv .k { color: var(--fg-2); min-width: 0; }
+.kv .v { font-variant-numeric: tabular-nums; text-align: right; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.kv .v.mono { font-weight: 400; }
+.checks { display: flex; flex-direction: column; gap: 6px; }
+.checks .c { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.checks .c:last-child { border-bottom: 0; }
+.checks .c .ic { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; }
+.checks .c.ok .ic { background: var(--ok); } .checks .c.warn .ic { background: var(--warn); } .checks .c.crit .ic { background: var(--crit); } .checks .c.na .ic { background: var(--fg-2); }
+.checks .c .d { color: var(--fg-2); font-size: 12px; }
+.checks .c .st { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.checks .c.ok .st { color: var(--ok); } .checks .c.warn .st { color: var(--warn); } .checks .c.crit .st { color: var(--crit); } .checks .c.na .st { color: var(--fg-2); }
+.stars { font-size: 14px; letter-spacing: 2px; color: var(--accent); }
+.score { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.score .s { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+.score .s .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--fg-2); font-weight: 600; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--fg-2); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tablewrap { overflow-x: auto; max-width: 100%; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { font-family: var(--font-mono); font-size: 11px; fill: var(--fg-2); }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .zero { stroke: var(--fg-2); stroke-width: 1; }
+.chart .lbl { fill: var(--fg); font-weight: 500; }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -110%); z-index: 5; }
+.chartwrap { position: relative; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--fg-2); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--sw); }
+details { border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; }
+details summary { cursor: pointer; padding: 10px 0; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+details summary::after { content: "+"; color: var(--fg-2); font-family: var(--font-mono); }
+details[open] summary::after { content: "–"; }
+details > .body { padding: 0 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.log { font-family: var(--font-mono); font-size: 11px; line-height: 1.35; white-space: pre-wrap; word-break: break-all; background: var(--surface-2); border-radius: 8px; padding: 8px; max-height: 260px; overflow: auto; }
+.log .tx { color: var(--accent); }
+.log .err { color: var(--crit); }
+.hist { display: flex; flex-direction: column; gap: 6px; }
+.hist .h { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; background: var(--surface-2); border-radius: 8px; font-size: 13px; }
+.hist .h b { font-variant-numeric: tabular-nums; }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; z-index: 20; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.dtc { display: flex; flex-direction: column; gap: 8px; }
+.dtc .d { border-left: 4px solid var(--warn); background: var(--surface-2); padding: 8px 10px; border-radius: 6px; font-size: 13px; }
+.dtc .d.crit { border-color: var(--crit); }
+.dtc .d code { background: var(--surface); }
+.modcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.modcard.has-active { border-left: 4px solid var(--crit); } .modcard.has-mem { border-left: 4px solid var(--warn); } .modcard.clean { border-left: 4px solid var(--ok); }
+.modcard .mh { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.modcard .mh b { font-size: 15px; }
+.modcard .mid { font-size: 12px; color: var(--fg-2); font-family: var(--font-mono); word-break: break-all; }
+.dtclist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dtclist li { background: var(--surface-2); border-radius: 6px; padding: 6px 8px; font-size: 13px; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: start; }
+.dtclist li code { font-size: 13px; font-weight: 600; background: var(--surface); }
+.dtclist li .st { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 11px; color: var(--fg-2); font-family: var(--font-mono); }
+.btn.danger { border-color: var(--crit); color: var(--crit); background: var(--surface); }
+.btn.danger.armed { background: var(--crit); color: #fff; }
+.demo-tag { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--warn); }
+.sensors { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.sensors .t { background: var(--surface-2); border-radius: 6px; padding: 6px 8px; text-align: center; }
+.sensors .t .k { font-size: 10px; color: var(--fg-2); text-transform: uppercase; letter-spacing: .05em; }
+.sensors .t .v { font-family: var(--font-display); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sensors .t.hot .v { color: var(--warn); }
+.term { display: flex; gap: 8px; }
+.term input { font-family: var(--font-mono); }
+@media (prefers-reduced-motion: reduce) { .progress > div { transition: none; } }
+</style>
+<div class="topbar"><div class="in">
+  <div class="brand"><span class="eyebrow">RevisaElAuto · herramienta interna</span><span class="name">Escáner Kangoo Z.E.</span></div>
+  <span class="pill" id="connPill"><span class="dot"></span><span id="connText">Sin adaptador</span></span>
+</div></div>
+
+<main>
+  <section class="panel" id="connPanel">
+    <div class="panel-head"><h2>1 · Adaptador OBD</h2><span class="pill accent">Renault Kangoo Z.E. · 22 / 33 kWh · 96 celdas</span></div>
+    <div id="btWarn" class="notice warn" hidden></div>
+    <div class="grid2">
+      <label class="field">El nombre del adaptador empieza con<input type="text" id="inBleName" value="IOS-Vlink" autocomplete="off" autocapitalize="none"></label>
+      <label class="check" style="align-self:end;text-transform:none;letter-spacing:0"><input type="checkbox" id="optAllDevices"> Mostrar todos los dispositivos</label>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="btnConnect">Conectar por Bluetooth</button>
+      <button class="btn" id="btnDisconnect" hidden>Desconectar</button>
+      <button class="btn" id="btnDemo">Modo demo</button>
+      <button class="btn sm" id="btnForget" hidden>Olvidar adaptador</button>
+    </div>
+    <p class="muted small" id="rememberedInfo" hidden></p>
+    <div id="connError" class="notice crit" hidden></div>
+    <div class="kv" id="adapterInfo" hidden>
+      <span class="k">Adaptador</span><span class="v" id="adName">–</span>
+      <span class="k">Firmware ELM</span><span class="v mono" id="adVer">–</span>
+      <span class="k">Voltaje en el conector OBD</span><span class="v" id="adVolt">–</span>
+    </div>
+    <p class="muted">Contacto en <b>ON / Ready</b> (luz verde «GO»), auto detenido y <b>sin cargar</b>. En la Kangoo el conector OBD está bajo el tablero, a la izquierda de la columna de dirección.</p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>2 · Leer batería</h2><span class="muted" id="planInfo"></span></div>
+    <div class="grid2">
+      <label class="field">Patente / referencia<input type="text" id="inPlate" autocomplete="off" autocapitalize="characters"></label>
+      <label class="field">Km del tablero<input type="number" id="inKm" inputmode="numeric"></label>
+    </div>
+    <button class="btn primary big" id="btnScan" disabled>Leer batería</button>
+    <div id="scanProg" hidden>
+      <div class="progress"><div id="progBar"></div></div>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><span class="muted small" id="progText"></span><button class="btn sm" id="btnCancel">Cancelar</button></div>
+    </div>
+  </section>
+
+  <div id="results" hidden style="display:flex;flex-direction:column;gap:14px">
+    <section class="panel">
+      <div class="panel-head"><h2>Resultado</h2><span id="demoTag" class="demo-tag" hidden>Datos simulados · modo demo</span></div>
+      <div class="hero">
+        <div class="soh"><span class="muted small" id="sohLabel">SOH (BMS)</span><span class="big" id="sohBig">–</span><span class="muted small" id="sohSub"></span></div>
+        <div class="verdict" id="verdict"><span class="label" id="verdictLabel">–</span>
+          <div class="bands" id="bands"><div></div><div></div><div></div><div></div><div></div></div>
+          <div class="bands-labels"><span>&lt;75</span><span>75</span><span>80</span><span>85</span><span>90+</span></div>
+        </div>
+      </div>
+      <div id="sohNote" class="notice accent small" hidden></div>
+    </section>
+
+    <section class="panel"><h2>Comprobaciones</h2><div class="checks" id="checks"></div></section>
+
+    <section class="panel"><h2>Batería</h2><div class="live" id="tiles"></div><div class="kv" id="kvBat"></div></section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Celdas</h2><button class="btn sm" id="btnCellTable">Ver tabla</button></div>
+      <div class="legend"><span style="--sw:var(--chart-pos)">sobre la mediana</span><span style="--sw:var(--chart-neg)">bajo la mediana</span></div>
+      <div class="chartwrap" id="cellChartWrap"></div>
+      <div class="tablewrap" id="cellTableWrap" hidden></div>
+    </section>
+
+    <section class="panel"><h2>Temperaturas</h2><div class="sensors" id="temps"></div></section>
+
+    <section class="panel"><h2>Códigos de falla del BMS</h2><div class="dtc" id="dtcBox"></div></section>
+
+    <section class="panel">
+      <h2>Exportar</h2>
+      <div class="row">
+        <button class="btn" id="btnCopySummary">Copiar resumen</button>
+        <button class="btn" id="btnCopyJson">Copiar JSON</button>
+        <button class="btn" id="btnShare">Compartir</button>
+      </div>
+      <textarea id="exportArea" rows="6" hidden></textarea>
+      <p class="muted small">Mándame el JSON después de la primera lectura real: trae las respuestas crudas de todos los grupos del BMS y con eso confirmo la decodificación del SOH.</p>
+    </section>
+
+    <section class="panel">
+      <details><summary>Respuestas crudas del BMS</summary><div class="body"><div class="tablewrap" id="rawBox"></div></div></details>
+    </section>
+  </div>
+
+  <section class="panel">
+    <details id="advDetails"><summary>Avanzado · registro y terminal</summary><div class="body">
+      <div class="term"><input type="text" id="termIn" placeholder="ej. 2161" autocomplete="off" autocapitalize="characters"><button class="btn sm" id="termSend">Enviar al BMS</button></div>
+      <p class="muted small">Con hex (ej. <code>2161</code>) envía la petición al BMS 79B→7BB. Comandos <code>AT…</code> van directo al ELM.</p>
+      <div class="row"><button class="btn sm" id="btnCopyLog">Copiar registro</button><button class="btn sm" id="btnClearLog">Limpiar</button></div>
+      <div class="log" id="logBox"></div>
+    </div></details>
+  </section>
+
+  <p class="muted small">Lecturas del BMS (LBC, 79B/7BB) de la Kangoo Z.E. con definiciones de CanZE para Fluence/Kangoo/Zoe. El SOH es el que calcula el propio BMS: úsalo junto con la prueba en ruta, no como ensayo de capacidad.</p>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+'use strict';
+const NRC = { '10': 'rechazo general', '11': 'servicio no soportado', '12': 'subfunción no soportada', '13': 'largo incorrecto', '22': 'condiciones no correctas', '31': 'DID fuera de rango (no existe)', '33': 'acceso de seguridad denegado', '78': 'respuesta pendiente', '7E': 'no soportado en esta sesión', '7F': 'no soportado en esta sesión' };
+// UUIDs de servicio BLE de adaptadores ELM327 conocidos (Vgate iCar Pro / IOS-Vlink, vLinker, OBDLink CX, clones HM-10, Nordic UART, Kiwi…)
+const BLE_SERVICES = [
+  '000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '0000fff0-0000-1000-8000-00805f9b34fb',
+  '0000ffe0-0000-1000-8000-00805f9b34fb', '0000ffe5-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e', 'b2e7d564-c077-404e-9d29-b547f4512dde', '0000abf0-0000-1000-8000-00805f9b34fb',
+];
+
+// ───────────────────────────── Utilidades UI ─────────────────────────────
+const $ = (id) => document.getElementById(id);
+const fmt = (v, f = 1) => (v === null || v === undefined || Number.isNaN(v)) ? '–' : Number(v).toLocaleString('es-CL', { minimumFractionDigits: f, maximumFractionDigits: f });
+const fmtDate = (iso) => { const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let toastT = null;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); }
+const LOG_MAX = 600; const logLines = [];
+function log(txt, cls = '') { const line = { t: new Date(), txt, cls }; logLines.push(line); if (logLines.length > LOG_MAX) logLines.shift(); const box = $('logBox'); const el = document.createElement('div'); if (cls) el.className = cls; el.textContent = line.t.toTimeString().slice(0, 8) + ' ' + txt; box.appendChild(el); while (box.childElementCount > LOG_MAX) box.removeChild(box.firstChild); box.scrollTop = box.scrollHeight; }
+async function copyText(txt, label) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txt); toast((label || 'Texto') + ' copiado'); return true; } } catch (e) { /* cae al respaldo */ }
+  const ta = $('exportArea'); ta.hidden = false; ta.value = txt; ta.focus(); ta.select(); toast('Selecciona el texto y cópialo'); return false;
+}
+function setConn(state, text) { const p = $('connPill'); p.className = 'pill ' + state; $('connText').textContent = text; }
+
+// ───────────────────────────── Transporte BLE ─────────────────────────────
+const DEVICE_KEY = 'revisaelauto_ev_device';
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+class BleTransport {
+  constructor() { this.device = null; this.writeChar = null; this.notifyChar = null; this.onData = null; this.onDisconnect = null; this.name = ''; }
+  async connect() {
+    if (!navigator.bluetooth) throw new Error('Este navegador no expone Bluetooth. Abre la página en Bluefy (iPhone) o Chrome (Android).');
+    const showAll = $('optAllDevices').checked; const userPrefix = $('inBleName').value.trim();
+    let device = null; let remembered = null;
+    try { remembered = JSON.parse(localStorage.getItem(DEVICE_KEY) || 'null'); } catch (e) { remembered = null; }
+    // 1) adaptador ya usado con éxito: se reconecta sin pasar por la lista (si el navegador lo permite)
+    if (!showAll && remembered && typeof navigator.bluetooth.getDevices === 'function') {
+      try { const known = await navigator.bluetooth.getDevices(); device = known.find(d => d.id === remembered.id) || null; if (device) log('Reconectando al adaptador recordado ' + (device.name || remembered.name || device.id)); } catch (e) { device = null; }
+    }
+    // 2) lista de dispositivos: solo los que anuncian el servicio de un adaptador OBD (18F0 = Vgate iCar Pro / IOS-Vlink), o el nombre indicado
+    if (!device) {
+      const filters = [{ services: ['000018f0-0000-1000-8000-00805f9b34fb'] }, { services: ['e7810a71-73ae-499d-8c15-faa9aef0c3f2'] }, { services: ['49535343-fe7d-4ae5-8fa9-9fafd205e455'] }];
+      if (userPrefix) filters.unshift({ namePrefix: userPrefix });
+      const req = showAll ? { acceptAllDevices: true, optionalServices: BLE_SERVICES } : { filters, optionalServices: BLE_SERVICES };
+      log(showAll ? 'Buscando todos los dispositivos BLE' : 'Buscando adaptadores OBD (servicio 18F0 / e7810a71 / 49535343' + (userPrefix ? ' o nombre «' + userPrefix + '»' : '') + ')');
+      try { device = await navigator.bluetooth.requestDevice(req); } catch (e) { if (/NotFoundError|cancel|no device|not found/i.test(e.name + ' ' + e.message)) throw new Error('No elegiste ningún dispositivo o la lista salió vacía. Con el adaptador enchufado al OBD y el auto encendido, vuelve a intentar; si sigue vacía, marca «Mostrar todos los dispositivos».'); throw e; }
+    }
+    this.device = device; this.name = device.name || ('adaptador ' + String(device.id || '').slice(0, 8));
+    device.addEventListener('gattserverdisconnected', () => { log('BLE desconectado', 'err'); if (this.onDisconnect) this.onDisconnect(); });
+    log('Dispositivo elegido: ' + (device.name || 'sin nombre') + ' · id ' + device.id);
+    setConn('warn', 'Conectando GATT…');
+    let server; try { server = await withTimeout(device.gatt.connect(), 15000, 'no aceptó la conexión en 15 s'); } catch (e) { throw new Error(`El dispositivo ${this.name} ${e.message}. Si no es el adaptador, prueba con el siguiente de la lista.`); }
+    log('GATT conectado: ' + (server.connected ? 'sí' : 'estado desconocido'));
+    setConn('warn', 'Buscando servicios…');
+    let found = null; let timeouts = 0;
+    for (const uuid of BLE_SERVICES) {
+      let svc; try { svc = await withTimeout(server.getPrimaryService(uuid), 5000, 'timeout'); } catch (e) { if (e.message === 'timeout') { log('getPrimaryService ' + uuid.slice(0, 8) + ': sin respuesta en 5 s', 'err'); if (++timeouts >= 2) break; } continue; }
+      log('Servicio ' + uuid.slice(0, 8) + ' presente');
+      found = await this._pick(svc); if (found) break;
+    }
+    if (!found && server.getPrimaryServices) {
+      let list = []; try { list = await withTimeout(server.getPrimaryServices(), 6000, 'timeout'); log('Servicios enumerados: ' + list.map(s => s.uuid.slice(0, 8)).join(', ')); } catch (e) { log('getPrimaryServices: ' + e.message, 'err'); }
+      for (const svc of list) { found = await this._pick(svc); if (found) break; }
+    }
+    if (!found) { try { device.gatt.disconnect(); } catch (e) { /* nada */ } throw new Error(`«${this.name}» no tiene el servicio de un adaptador OBD: no es el tuyo. Prueba con el siguiente de la lista. Truco: desenchufa el adaptador del OBD, vuelve a tocar Conectar y fíjate cuál desapareció; ese es.`); }
+    this.writeChar = found.w; this.notifyChar = found.n;
+    log(`BLE servicio ${found.svc} · escribe ${found.w.uuid.slice(0, 8)} · notifica ${found.n.uuid.slice(0, 8)}`);
+    const dec = new TextDecoder();
+    this.notifyChar.addEventListener('characteristicvaluechanged', (e) => { const v = e.target.value; const s = dec.decode(v.buffer ? new Uint8Array(v.buffer, v.byteOffset, v.byteLength) : v); if (this.onData) this.onData(s); });
+    setConn('warn', 'Activando notificaciones…');
+    try { await withTimeout(this.notifyChar.startNotifications(), 8000, 'timeout'); log('Notificaciones activas'); }
+    catch (e) {
+      log('startNotifications: ' + e.message + ' · intento escribir el CCCD a mano', 'err');
+      try { const d = await withTimeout(this.notifyChar.getDescriptor('00002902-0000-1000-8000-00805f9b34fb'), 4000, 'timeout'); const p = this.notifyChar.properties; await withTimeout(d.writeValue(new Uint8Array(p.notify ? [1, 0] : [2, 0])), 4000, 'timeout'); log('CCCD escrito a mano (' + (p.notify ? 'notify' : 'indicate') + ')'); }
+      catch (e2) { log('CCCD a mano: ' + e2.message + ' · sigo igual, el ELM dirá si llegan datos', 'err'); }
+    }
+  }
+  async _pick(svc) {
+    let chars = []; try { chars = await withTimeout(svc.getCharacteristics(), 6000, 'timeout'); } catch (e) { log('getCharacteristics ' + svc.uuid.slice(0, 8) + ': ' + e.message, 'err'); return null; }
+    let n = null, w = null;
+    for (const c of chars) { const p = c.properties; log(`  característica ${c.uuid.slice(0, 8)}: ${['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter(k => p[k]).join('/') || 'sin propiedades'}`); if (!n && (p.notify || p.indicate)) n = c; if (!w && (p.write || p.writeWithoutResponse)) w = c; }
+    return (n && w) ? { n, w, svc: svc.uuid.slice(0, 8) } : null;
+  }
+  async write(str) {
+    const bytes = new TextEncoder().encode(str);
+    const c = this.writeChar; const noResp = c.properties.writeWithoutResponse && typeof c.writeValueWithoutResponse === 'function';
+    for (let i = 0; i < bytes.length; i += 20) {
+      const chunk = bytes.slice(i, i + 20);
+      if (noResp) await c.writeValueWithoutResponse(chunk); else if (typeof c.writeValueWithResponse === 'function') await c.writeValueWithResponse(chunk); else await c.writeValue(chunk);
+    }
+  }
+  async disconnect() { try { if (this.device && this.device.gatt.connected) this.device.gatt.disconnect(); } catch (e) { /* nada */ } }
+}
+
+// ───────────────────────────── Perfil Kangoo Z.E. ─────────────────────────────
+const ECUS = { LBC: { name: 'BMS batería (LBC)', candidates: [{ mode: 11, req: '79B', res: '7BB' }] } };
+const ADDR_KEY = 'revisaelauto_kangoo_addr';
+function loadAddrCache() { try { return JSON.parse(localStorage.getItem(ADDR_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function saveAddrCache(name, a) { try { const c = loadAddrCache(); c[name] = { mode: a.mode, req: a.req, res: a.res }; localStorage.setItem(ADDR_KEY, JSON.stringify(c)); } catch (e) { /* nada */ } }
+const HIST_KEY = 'revisaelauto_kangoo_hist';
+// Grupos KWP (servicio 0x21) del LBC Renault Z.E. Los principales primero; el resto se guarda crudo para afinar.
+const GROUPS = ['2101', '2103', '2104', '2141', '2142', '2161', '2166', '2180', '2162', '2102', '2105', '2106', '2107', '2108', '2110', '2120', '2121', '2163', '2164', '2165', '2181'];
+// Tramas libres del bus (sin pedir nada): se escuchan unos instantes.
+const FREE = ['658', '654', '427', '425', '424', '155', '55B', '5D7'];
+
+// Lectura de bits estilo CanZE: bit 0 = MSB del primer byte de la respuesta (incluye 61 xx).
+function bits(b, s, e) { if (!b || e >= b.length * 8) return null; let v = 0; for (let i = s; i <= e; i++) v = v * 2 + ((b[i >> 3] >> (7 - (i & 7))) & 1); return v; }
+const hexOf = (b) => b.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join('');
+const bytesOf = (h) => { const o = []; for (let i = 0; i + 1 < h.length; i += 2) o.push(parseInt(h.slice(i, i + 2), 16)); return o; };
+const inR = (v, a, z) => v !== null && v !== undefined && !Number.isNaN(v) && v >= a && v <= z;
+
+
+// ───────────────────────────── Capa ELM327 / ISO-TP / UDS ─────────────────────────────
+class Elm {
+  constructor(transport) { this.tr = transport; this.buf = ''; this.waiter = null; this.ecu = null; this.addr = null; this.mode = null; this.resolved = {}; this.headersOn = false; this.busy = false; this.stats = { ok: 0, fail: 0 }; this.version = ''; this.voltage = ''; this.flowCtl = true;
+    this.rxBytes = 0; this.debugRx = false;
+    transport.onData = (s) => { this.rxBytes += s.length; if (this.debugRx) log('  rx ' + JSON.stringify(s)); this.buf += s; if (this.waiter && this.buf.includes('>')) { const w = this.waiter; this.waiter = null; clearTimeout(w.timer); const idx = this.buf.indexOf('>'); const out = this.buf.slice(0, idx); this.buf = this.buf.slice(idx + 1); w.resolve(out); } };
+  }
+  async cmd(c, timeout = 2500) {
+    if (this.busy) throw new Error('ELM ocupado');
+    this.busy = true; this.buf = '';
+    try {
+      log('> ' + c, 'tx');
+      const p = new Promise((resolve, reject) => { this.waiter = { resolve, timer: setTimeout(() => { this.waiter = null; reject(new Error('timeout ' + c)); }, timeout) }; });
+      await this.tr.write(c + '\r');
+      let out = await p;
+      out = out.replace(/\0/g, '').trim();
+      const echoIdx = out.toUpperCase().indexOf(c.toUpperCase()); if (echoIdx === 0) out = out.slice(c.length).trim();
+      log('< ' + out.replace(/\r/g, ' ⏎ '));
+      return out;
+    } finally { this.busy = false; }
+  }
+  async recover() { try { this.busy = false; this.buf = ''; await this.tr.write('x\r'); await new Promise(r => setTimeout(r, 400)); this.buf = ''; } catch (e) { /* nada */ } }
+  async init() {
+    this.debugRx = true;
+    let v = ''; try { v = await this.cmd('ATWS', 3000); } catch (e) { log('ATWS sin prompt: ' + e.message, 'err'); await this.recover(); try { v = await this.cmd('ATZ', 5000); } catch (e2) { log('ATZ sin prompt: ' + e2.message, 'err'); v = ''; } }
+    if (!v && !this.rxBytes) { try { v = await this.cmd('ATI', 3000); } catch (e) { v = ''; } }
+    this.debugRx = false;
+    if (!v) throw new Error('El adaptador no responde a ATWS/ATZ ' + (this.rxBytes ? `(llegaron ${this.rxBytes} bytes pero sin el prompt «>»)` : '(no llegó ningún byte: las notificaciones BLE no están funcionando con este adaptador)'));
+    this.version = (v.split(/\r/).map(s => s.trim()).filter(Boolean).pop() || v).replace(/[^\x20-\x7e]/g, '');
+    for (const c of ['ATE0', 'ATS0', 'ATH0', 'ATL0', 'ATAL', 'ATCAF0', 'ATFCSH77B', 'ATFCSD300000', 'ATFCSM1', 'ATSP6']) {
+      let r = ''; for (let i = 0; i < 2 && !/OK/i.test(r); i++) { try { r = await this.cmd(c); } catch (e) { await this.recover(); } }
+      if (!/OK/i.test(r)) { if (c.startsWith('ATFCS')) { this.flowCtl = false; log('Sin control de flujo automático: respuestas largas pueden fallar', 'err'); } else if (c !== 'ATAL') throw new Error(`El adaptador rechazó ${c} (${r || 'sin respuesta'})`); }
+    }
+    try { this.voltage = (await this.cmd('ATRV')).replace(/\r/g, ' ').trim(); } catch (e) { this.voltage = ''; }
+    this.ecu = null; this.addr = null; this.mode = 11; this.resolved = {}; this.headersOn = false;
+  }
+  // Petición a una dirección arbitraria (módulos descubiertos)
+  async requestAt(a, hex, timeout = 2500) {
+    if (!this.addr || this.addr.req !== a.req || this.addr.mode !== a.mode) await this.applyAddr(a);
+    this.ecu = null;
+    return this._requestAt(hex, timeout);
+  }
+  async readDidAt(a, did, minBytes = 1) {
+    const r = await this.requestAt(a, '22' + did);
+    if (!r.ok) return r;
+    const d = r.data; if (d.length < 3 || ((d[1] << 8) | d[2]) !== parseInt(did, 16)) return { ok: false, err: 'eco de DID incorrecto', raw: r.raw };
+    const payload = d.slice(3); if (payload.length < minBytes) return { ok: false, err: 'respuesta corta', raw: r.raw };
+    return { ok: true, data: payload, raw: r.raw, hex: payload.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join('') };
+  }
+  // Aplica cabeceras/filtro para una dirección concreta: {mode: 11|29, req, res}
+  async applyAddr(a) {
+    if (this.mode !== a.mode) { await this.cmd(a.mode === 29 ? 'ATSP7' : 'ATSP6'); if (a.mode === 29) await this.cmd('ATCP18'); this.mode = a.mode; }
+    await this.cmd('ATSH' + a.req);
+    const r = await this.cmd('ATCRA' + a.res);
+    if (!/OK/i.test(r)) { if (!this.headersOn) { await this.cmd('ATH1'); this.headersOn = true; log('ATCRA no soportado: filtro por cabecera en software'); } }
+    await this.cmd('ATFCSH' + (a.mode === 29 ? '18' + a.req : a.req));
+    this.addr = a; this.ecu = null;
+  }
+  // Resuelve en qué dirección responde una ECU (29 bits primero en la arquitectura Renault nueva, 11 bits en la antigua)
+  async setEcu(name) {
+    if (this.ecu === name) return; const e = ECUS[name];
+    if (!this.resolved) this.resolved = {};
+    if (this.resolved[name] === null) throw new Error(`${e.name} no responde en ninguna dirección conocida`);
+    if (this.resolved[name]) { await this.applyAddr(this.resolved[name]); this.ecu = name; return; }
+    const saved = loadAddrCache()[name]; const cands = [...e.candidates]; if (saved) { const i = cands.findIndex(c => c.req === saved.req && c.mode === saved.mode); if (i > 0) cands.unshift(cands.splice(i, 1)[0]); }
+    for (const a of cands) {
+      await this.applyAddr(a);
+      let out = ''; for (const pr of ['021003', '0210C0', '022180']) { try { out = await this.cmd(pr, 2500); } catch (err) { await this.recover(); out = ''; } if (/[0-9A-F]{6,}/i.test(out.replace(/\s/g, ''))) break; }
+      const lines = out.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean); const got = lines.some(l => /^[0-9A-F]{4,}$/i.test(this.headersOn ? l.slice(a.mode === 29 ? 8 : 3) : l));
+      if (got) { this.resolved[name] = a; this.ecu = name; log(`${e.name}: responde en ${a.mode} bits (${a.req} → ${a.res})`); saveAddrCache(name, a); return; }
+      log(`${e.name}: sin respuesta en ${a.mode} bits (${a.req})`);
+    }
+    this.resolved[name] = null; throw new Error(`${e.name} no responde en ninguna dirección conocida (${e.candidates.map(c => c.mode + 'b ' + c.req).join(', ')})`);
+  }
+  // Envía una petición UDS (hex sin PCI) y devuelve {ok, data(bytes), nrc, raw}
+  async request(ecuName, hex, timeout = 2500) {
+    try { await this.setEcu(ecuName); } catch (e) { this.stats.fail++; return { ok: false, err: e.message, raw: '' }; }
+    return this._requestAt(hex, timeout);
+  }
+  async _requestAt(hex, timeout = 2500) {
+    const n = hex.length / 2; const prefixLen = this.addr.mode === 29 ? 8 : 3;
+    const pci = n <= 7 ? ('0' + n.toString(16)) : null; if (!pci) throw new Error('petición larga no soportada');
+    let out; try { out = await this.cmd((pci + hex).toUpperCase(), timeout); } catch (e) { await this.recover(); this.stats.fail++; return { ok: false, err: 'timeout', raw: '' }; }
+    const lines = out.split(/[\r\n]+/).map(s => s.trim().replace(/\s+/g, '')).filter(Boolean);
+    const hexLines = []; let status = '';
+    for (let l of lines) {
+      if (/^[0-9A-Fa-f]+$/.test(l)) { if (this.headersOn) { if (!l.toUpperCase().startsWith(this.addr.res.toUpperCase())) continue; l = l.slice(prefixLen); } hexLines.push(l.toUpperCase()); }
+      else status = status ? status + ' ' + l : l;
+    }
+    if (!hexLines.length) { this.stats.fail++; return { ok: false, err: status || 'sin datos', raw: out }; }
+    const msgs = []; let i = 0;
+    while (i < hexLines.length) {
+      const l = hexLines[i]; const t = l[0];
+      if (t === '0') { const len = parseInt(l[1], 16); msgs.push(l.slice(2, 2 + len * 2)); i++; }
+      else if (t === '1') { const len = parseInt(l.slice(1, 4), 16); let data = l.slice(4); i++; let seq = 1; while (data.length < len * 2 && i < hexLines.length && hexLines[i][0] === '2') { if (parseInt(hexLines[i][1], 16) !== seq) { log('ISO-TP fuera de secuencia: ' + hexLines[i], 'err'); } data += hexLines[i].slice(2); seq = (seq + 1) & 15; i++; } msgs.push(data.slice(0, len * 2)); }
+      else { i++; }
+    }
+    const sidReq = hex.slice(0, 2).toUpperCase(); const sidPos = (parseInt(sidReq, 16) + 0x40).toString(16).toUpperCase().padStart(2, '0');
+    let neg = null;
+    for (const m of msgs) {
+      if (m.startsWith(sidPos)) { this.stats.ok++; const bytes = []; for (let k = 0; k < m.length; k += 2) bytes.push(parseInt(m.slice(k, k + 2), 16)); return { ok: true, data: bytes, raw: m }; }
+      if (m.startsWith('7F')) neg = m.slice(4, 6);
+    }
+    this.stats.fail++;
+    return { ok: false, err: neg ? ('NRC ' + neg + ' ' + (NRC[neg] || '')) : ('respuesta inesperada ' + msgs.join('/')), nrc: neg, raw: out };
+  }
+  async readDid(ecuName, did, minBytes = 1) {
+    const r = await this.request(ecuName, '22' + did);
+    if (!r.ok) return r; // incluye nrc cuando hubo respuesta negativa
+    const d = r.data; if (d.length < 3 || ((d[1] << 8) | d[2]) !== parseInt(did, 16)) return { ok: false, err: 'eco de DID incorrecto', raw: r.raw };
+    const payload = d.slice(3); if (payload.length < minBytes) return { ok: false, err: 'respuesta corta', raw: r.raw };
+    return { ok: true, data: payload, raw: r.raw, hex: payload.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join('') };
+  }
+}
+// ───────────────────────────── Simulador (modo demo) ─────────────────────────────
+class FakeTransport {
+  constructor() { this.onData = null; this.name = 'Simulador IOS-Vlink'; this.hdr = '7DF'; this.echo = true; this.headers = false; this.cra = ''; this.monitor = false;
+    const seed = Math.random() * 10;
+    this.cells = Array.from({ length: 96 }, (_, i) => 3.948 + Math.sin(i * 1.3 + seed) * 0.005 + (i === 57 ? -0.031 : 0));
+  }
+  async connect() { } async disconnect() { }
+  hex(v, n) { return Math.max(0, Math.round(v)).toString(16).toUpperCase().padStart(n * 2, '0').slice(-n * 2); }
+  frames(p) { const n = p.length / 2; const L = []; if (n <= 7) L.push('0' + n.toString(16).toUpperCase() + p.padEnd(14, 'F')); else { L.push('1' + n.toString(16).toUpperCase().padStart(3, '0') + p.slice(0, 12)); let r = p.slice(12), k = 1; while (r.length) { L.push('2' + k.toString(16).toUpperCase() + r.slice(0, 14).padEnd(14, 'F')); r = r.slice(14); k = (k + 1) & 15; } } return L.map(l => (this.headers ? '7BB' : '') + l).join('\r') + '\r'; }
+  async write(str) {
+    const cmd = str.replace(/\r/g, '').trim(); const up = cmd.toUpperCase();
+    if (this.monitor) { this.monitor = false; clearInterval(this.mt); await this.emit('\rSTOPPED\r\r>'); return; }
+    let out = this.echo ? cmd + '\r' : '';
+    if (up.startsWith('AT')) {
+      if (up === 'ATWS' || up === 'ATZ') out += '\r\rELM327 v2.3\r'; else if (up === 'ATE0') { this.echo = false; out = cmd + '\rOK\r'; } else if (up === 'ATRV') out += '13.1V\r'; else if (up === 'ATH1') { this.headers = true; out += 'OK\r'; } else if (up === 'ATH0') { this.headers = false; out += 'OK\r'; } else if (up.startsWith('ATCRA')) { this.cra = up.slice(5); out += 'OK\r'; } else if (up.startsWith('ATSH')) { this.hdr = up.slice(4); out += 'OK\r'; } else if (up === 'ATMA') { this.monitor = true; await this.emit(out); this.startMon(); return; } else out += 'OK\r';
+    } else out += this.respond(up.replace(/\s/g, ''));
+    await this.emit(out + '\r>');
+  }
+  startMon() { const id = this.cra; const pay = { '658': '00000000' + '5A' + '000000', '654': '00' + this.hex(78 << 0, 1) + '00000000000000', '427': '0000000000008C00' }[id]; if (!pay) return; this.mt = setInterval(() => { if (this.onData) this.onData((this.headers ? id : '') + pay + '\r'); }, 100); }
+  async emit(out) { await new Promise(r => setTimeout(r, 6)); for (let i = 0; i < out.length; i += 20) { if (this.onData) this.onData(out.slice(i, i + 20)); await new Promise(r => setTimeout(r, 1)); } }
+  respond(req) {
+    if (this.hdr !== '79B') return 'NO DATA\r';
+    const p = req.slice(2); const sid = p.slice(0, 2); const F = (h) => this.frames(h);
+    if (sid === '10') return F('50' + p.slice(2, 4));
+    if (sid === '19') return F('5902FF' + '1B8100' + '08');
+    if (sid === '17') return F('7F1711');
+    if (sid !== '21') return F('7F' + sid + '11');
+    const g = p.slice(2, 4); const z = (n) => '00'.repeat(n);
+    const put = (arr, bitStart, bitsLen, val) => { for (let i = 0; i < bitsLen; i++) { const bit = bitStart + i; const v = (val >> (bitsLen - 1 - i)) & 1; if (v) arr[bit >> 3] |= (0x80 >> (bit & 7)); } };
+    const mk = (len, f) => { const a = new Array(len).fill(0); a[0] = 0x61; a[1] = parseInt(g, 16); f(a); return hexOf(a); };
+    if (g === '41') return F('6141' + this.cells.slice(0, 62).map(v => this.hex(v * 1000, 2)).join(''));
+    if (g === '42') return F('6142' + this.cells.slice(62).map(v => this.hex(v * 1000, 2)).join(''));
+    if (g === '01') return F(mk(48, a => { put(a, 288, 32, 7840); put(a, 224, 16, 1310); put(a, 360, 16, 300); }));
+    if (g === '03') return F(mk(36, a => { put(a, 192, 16, 7810); put(a, 96, 16, 397); put(a, 112, 16, 391); }));
+    if (g === '04') return F(mk(77, a => { [24, 25, 23, 24].forEach((t, i) => put(a, 32 + 24 * i, 8, t)); }));
+    if (g === '61') return F(mk(20, a => { put(a, 72, 8, 168); put(a, 80, 8, 164); put(a, 48, 8, 170); put(a, 56, 8, 168); put(a, 64, 8, 166); put(a, 96, 24, 98450); put(a, 120, 32, 15230); }));
+    if (g === '66') return F(mk(12, a => { put(a, 48, 16, 812); put(a, 64, 16, 1934); }));
+    if (g === '80') return F('6180' + z(5) + '4145534300' + '0123' + '0456');
+    if (g === '62') return F('6162' + '00A1B2C3' + z(4));
+    return F('7F2112');
+  }
+}
+
+// ───────────────────────────── Escaneo ─────────────────────────────
+let transport = null, elm = null, cancelFlag = false, scanning = false, currentScan = null;
+function prog(i, n, txt) { $('progBar').style.width = Math.round(100 * i / n) + '%'; $('progText').textContent = txt; }
+
+// Escucha tramas libres del bus (ATMA) durante ms milisegundos.
+async function monitorFree(id, ms = 900) {
+  const e = elm; if (e.busy) throw new Error('ELM ocupado');
+  await e.cmd('ATH1'); await e.cmd('ATCRA' + id);
+  e.busy = true; e.buf = ''; let got = '';
+  try {
+    log('> ATMA (' + id + ', ' + ms + ' ms)', 'tx');
+    await e.tr.write('ATMA\r');
+    await new Promise(r => setTimeout(r, ms));
+    const p = new Promise((resolve) => { e.waiter = { resolve, timer: setTimeout(() => { e.waiter = null; resolve(e.buf); }, 2500) }; });
+    await e.tr.write('\r');
+    got = await p;
+  } finally { e.busy = false; e.buf = ''; }
+  const lines = got.split(/[\r\n]+/).map(s => s.trim().replace(/\s+/g, '').toUpperCase()).filter(l => /^[0-9A-F]+$/.test(l) && l.startsWith(id.toUpperCase()));
+  log('< ' + id + ': ' + (lines.length ? lines.length + ' tramas, ej. ' + lines[lines.length - 1] : 'nada'));
+  // vuelve al estado de diagnóstico normal
+  e.addr = null; e.ecu = null;
+  if (!e.headersOn) await e.cmd('ATH0');
+  return lines.length ? lines[lines.length - 1].slice(id.length) : null;
+}
+
+async function runScan() {
+  if (!elm || scanning) return;
+  scanning = true; cancelFlag = false; $('btnScan').disabled = true; $('scanProg').hidden = false;
+  const scan = { meta: { app: 'kangoo.html v1', startedAt: new Date().toISOString(), adapter: transport.name, elm: elm.version, obdVolt: elm.voltage, demo: transport instanceof FakeTransport }, vehicle: { plate: $('inPlate').value.trim(), km: Number($('inKm').value) || null, model: 'Renault Kangoo Z.E.' }, raw: {}, free: {}, dtc: null };
+  const total = GROUPS.length + 3 + FREE.length; let step = 0;
+  try {
+    prog(step, total, 'Buscando el BMS (79B → 7BB)…');
+    await elm.setEcu('LBC');
+    for (const g of GROUPS) {
+      if (cancelFlag) throw new Error('Cancelado');
+      prog(++step, total, 'Grupo ' + g + '…');
+      const r = await elm.request('LBC', g, 3000);
+      scan.raw[g] = r.ok ? { ok: true, hex: hexOf(r.data) } : { ok: false, err: r.err };
+    }
+    prog(++step, total, 'Códigos de falla…');
+    for (const q of ['19023B', '1902FF', '17FF00']) {
+      const r = await elm.request('LBC', q, 3000);
+      if (r.ok) { scan.dtc = { req: q, hex: hexOf(r.data) }; break; }
+      scan.dtc = { req: q, err: r.err };
+    }
+    step += 2;
+    for (const id of FREE) {
+      if (cancelFlag) throw new Error('Cancelado');
+      prog(++step, total, 'Escuchando trama ' + id + '…');
+      try { scan.free[id] = await monitorFree(id); } catch (e) { scan.free[id] = null; log('monitor ' + id + ': ' + e.message, 'err'); await elm.recover(); elm.addr = null; elm.ecu = null; }
+    }
+    prog(total, total, 'Listo');
+  } catch (e) {
+    log('Escaneo: ' + e.message, 'err'); toast(e.message);
+    if (!Object.keys(scan.raw).length) { $('scanProg').hidden = true; scanning = false; $('btnScan').disabled = false; return; }
+  }
+  scan.meta.endedAt = new Date().toISOString();
+  scan.meta.stats = { ok: elm.stats.ok, fail: elm.stats.fail };
+  decode(scan); currentScan = scan; saveHistory(scan); renderScan(scan);
+  scanning = false; $('btnScan').disabled = false; setTimeout(() => { $('scanProg').hidden = true; }, 800);
+}
+
+// ───────────────────────────── Decodificación ─────────────────────────────
+function grp(scan, g) { const r = scan.raw[g]; return r && r.ok ? bytesOf(r.hex) : null; }
+function decode(scan) {
+  const d = {}; scan.d = d;
+  const g41 = grp(scan, '2141'), g42 = grp(scan, '2142');
+  const cells = [];
+  if (g41) for (let k = 0; k < 62; k++) { const v = bits(g41, 16 + 16 * k, 31 + 16 * k); cells.push(v === null ? null : v / 1000); }
+  if (g42) for (let k = 0; k < 34; k++) { const v = bits(g42, 16 + 16 * k, 31 + 16 * k); cells.push(v === null ? null : v / 1000); }
+  d.cells = cells.map(v => inR(v, 1.5, 4.5) ? v : null);
+  const cv = d.cells.filter(v => v !== null);
+  if (cv.length) { d.cellMax = Math.max(...cv); d.cellMin = Math.min(...cv); d.cellMaxN = d.cells.indexOf(d.cellMax) + 1; d.cellMinN = d.cells.indexOf(d.cellMin) + 1; d.deltaMv = Math.round((d.cellMax - d.cellMin) * 1000); d.packV = cv.reduce((a, b) => a + b, 0); d.cellCount = cv.length; d.cellMed = median(cv); }
+  // Temperaturas: campos Fluence/Kangoo (4 sensores, con signo, sin offset) y formato Zoe (12, offset 40) como respaldo.
+  const g04 = grp(scan, '2104'); d.temps = [];
+  if (g04) {
+    const k4 = [0, 1, 2, 3].map(i => { const v = bits(g04, 32 + 24 * i, 39 + 24 * i); return v === null ? null : (v > 127 ? v - 256 : v); });
+    const z12 = Array.from({ length: 12 }, (_, i) => { const v = bits(g04, 32 + 24 * i, 39 + 24 * i); return v === null ? null : v - 40; });
+    const okK = k4.filter(v => inR(v, -25, 65)).length, okZ = z12.filter(v => inR(v, -25, 65)).length;
+    d.tempsFormat = (okZ >= 8 && z12.slice(4).some(v => inR(v, -25, 65) && v !== -40)) ? 'zoe' : 'kangoo';
+    d.temps = (d.tempsFormat === 'zoe' ? z12 : k4).filter(v => inR(v, -25, 65));
+    const avg = bits(g04, 600, 607); if (avg !== null && inR(avg - 40, -25, 65)) d.tempAvg = avg - 40;
+  }
+  // SOH: candidatos (por confirmar con lecturas reales de Kangoo)
+  const g61 = grp(scan, '2161'); d.soh = {};
+  if (g61) {
+    const a = bits(g61, 72, 79), m = bits(g61, 80, 87);
+    if (a !== null) d.soh.lbcAvg = a * 0.5; if (m !== null) d.soh.lbcMin = m * 0.5;
+    d.soh.groups = [[48, 55], [56, 63], [64, 71], [152, 159]].map(([s, e]) => { const v = bits(g61, s, e); return v === null ? null : v * 0.5; });
+    const km = bits(g61, 96, 119), kwh = bits(g61, 120, 151);
+    if (inR(km, 0, 1500000)) d.batKm = km; if (inR(kwh, 0, 1e7)) d.batKwh = kwh;
+  }
+  const f658 = scan.free['658'] ? bytesOf(scan.free['658']) : null;
+  if (f658) { const v = bits(f658, 33, 39); if (inR(v, 30, 105)) d.soh.frame658 = v; }
+  const pick = [['lbcAvg', 'BMS · grupo 2161 (promedio)'], ['frame658', 'trama 658 del bus'], ['lbcMin', 'BMS · grupo 2161 (mínimo)']].find(([k]) => inR(d.soh[k], 30, 105));
+  if (pick) { d.sohValue = d.soh[pick[0]]; d.sohSource = pick[1]; }
+  // SOC candidatos
+  const g01 = grp(scan, '2101'), g03 = grp(scan, '2103');
+  d.socCands = {};
+  if (g03) { const v = bits(g03, 192, 207); if (v !== null) d.socCands.g2103 = v * 0.01; const mx = bits(g03, 96, 111), mn = bits(g03, 112, 127); if (inR(mx * 0.01, 2, 4.5)) d.lbcCellMax = mx * 0.01; if (inR(mn * 0.01, 2, 4.5)) d.lbcCellMin = mn * 0.01; }
+  if (g01) { const v = bits(g01, 288, 319); if (v !== null) d.socCands.g2101 = v * 0.0001; const v12 = bits(g01, 224, 239); if (inR(v12 * 0.01, 9, 16)) d.v12 = v12 * 0.01; const iso = bits(g01, 360, 375); if (iso !== null && iso > 0 && iso < 0xFFFF) d.isoOhm = iso * 100; }
+  const f654 = scan.free['654'] ? bytesOf(scan.free['654']) : null; if (f654) { const v = bits(f654, 25, 31); if (inR(v, 0, 100)) d.socCands.frame654 = v; const km = bits(f654, 42, 51); if (inR(km, 1, 400)) d.rangeKm = km; }
+  const f427 = scan.free['427'] ? bytesOf(scan.free['427']) : null; if (f427) { const v = bits(f427, 49, 57); if (inR(v * 0.1, 0.1, 40)) d.availKwh = v * 0.1; }
+  const sc = Object.entries(d.socCands).find(([, v]) => inR(v, 0, 100.5)); if (sc) { d.soc = sc[1]; d.socSource = sc[0]; }
+  const g66 = grp(scan, '2166'); if (g66) { const f = bits(g66, 48, 63), p = bits(g66, 64, 79); if (inR(f, 0, 65000)) d.fullCharges = f; if (inR(p, 0, 65000)) d.partCharges = p; }
+  const g80 = grp(scan, '2180'); if (g80) { d.supplier = ascii(g80.slice(8, 11)); d.ident = ascii(g80.slice(2)); d.lbcSoft = hexOf(g80.slice(16, 18)); d.lbcVer = hexOf(g80.slice(18, 20)); }
+  const g62 = grp(scan, '2162'); if (g62) d.serial = hexOf(g62.slice(2, 6));
+  const idt = (d.supplier || '') + ' ' + (d.ident || ''); d.chem = /LG/i.test(idt) ? 'LG Chem (Z.E. 33)' : /AES|NEC|NISS/i.test(idt) ? 'AESC (Z.E. 22)' : null;
+  // DTC
+  d.dtcs = [];
+  if (scan.dtc && scan.dtc.hex) {
+    const b = bytesOf(scan.dtc.hex);
+    if (b[0] === 0x59) { for (let i = 3; i + 3 < b.length; i += 4) { const code = hexOf(b.slice(i, i + 2)), ft = hexOf([b[i + 2]]), st = b[i + 3]; if (code === '0000') continue; d.dtcs.push({ code, ft, status: st, desc: (DTC_LBC[code] || '') }); } }
+    else if (b[0] === 0x57) { for (let i = 2; i + 2 < b.length; i += 3) { const code = hexOf(b.slice(i, i + 2)); if (code === '0000') continue; d.dtcs.push({ code, ft: '', status: b[i + 2], desc: DTC_LBC[code] || '' }); } }
+  }
+  return d;
+}
+const ascii = (b) => Array.from(b || []).filter(x => x >= 32 && x < 127).map(x => String.fromCharCode(x)).join('').trim();
+function median(a) { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+const DTC_LBC = { '1B00': 'DF284 Alimentación del BMS', '1B01': 'DF198 Celdas batería de tracción', '1B02': 'Voltaje del pack', '1B03': 'DF305 Sobretensión batería', '1B04': 'DF016 Sensor de temperatura', '1B05': 'DF018 Sensor de temperatura', '1B0D': 'DF032 BMS', '1B0E': 'DF006 BMS', '1B1E': 'DF011 Sensor de corriente', '1B1F': 'DF191 Sensor de corriente', '1B80': 'Estimación del estado de carga', '1B81': 'DF330 Condición de la batería de tracción', '1B82': 'DF289 Potencia disponible limitada', '1B83': 'DF288 Celdas batería de tracción', '1BA2': 'Circuito de medición de aislación', 'E140': 'DF281 ECM no detectado por BMS', 'E143': 'DF282 EVC no detectado por BMS' };
+
+// ───────────────────────────── Análisis y vista ─────────────────────────────
+function sohBand(v) { return v >= 90 ? 4 : v >= 85 ? 3 : v >= 80 ? 2 : v >= 75 ? 1 : 0; }
+function analyze(scan) {
+  const d = scan.d; const checks = [];
+  if (d.sohValue !== undefined) { const b = sohBand(d.sohValue); checks.push([b >= 3 ? 'ok' : b >= 1 ? 'warn' : 'crit', 'SOH del BMS', `${fmt(d.sohValue, 1)} % (${d.sohSource}). Referencia: Renault garantizaba la batería arrendada hasta ~75 %.`, b >= 3 ? 'Bien' : b >= 1 ? 'Ojo' : 'Bajo']); }
+  else checks.push(['na', 'SOH del BMS', 'No se pudo decodificar con certeza. Revisa «Respuestas crudas» y mándame el JSON.', 'Sin dato']);
+  if (d.deltaMv !== undefined) { const v = d.deltaMv; checks.push([v <= 30 ? 'ok' : v <= 60 ? 'warn' : 'crit', 'Balance de celdas', `Diferencia máx–mín ${v} mV (celda ${d.cellMaxN} ${fmt(d.cellMax, 3)} V · celda ${d.cellMinN} ${fmt(d.cellMin, 3)} V). En reposo debería ser < 30 mV.`, v <= 30 ? 'Bien' : v <= 60 ? 'Ojo' : 'Malo']); }
+  else checks.push(['na', 'Balance de celdas', 'El BMS no entregó voltajes de celda (grupos 2141/2142).', 'Sin dato']);
+  if (d.cellCount !== undefined) checks.push([d.cellCount === 96 ? 'ok' : 'warn', 'Celdas leídas', `${d.cellCount} de 96${d.cellCount !== 96 ? ' · faltan lecturas, puede ser un cable de medición cortado' : ''}`, d.cellCount === 96 ? 'Completo' : 'Revisar']);
+  if (d.cellMin !== undefined) { const low = d.cellMin < 3.3; checks.push([low ? 'warn' : 'ok', 'Celda más baja', `${fmt(d.cellMin, 3)} V${low ? ' · muy baja en reposo; carga el auto y repite' : ''}`, low ? 'Ojo' : 'Bien']); }
+  if (d.temps && d.temps.length) { const mx = Math.max(...d.temps), mn = Math.min(...d.temps); const sp = mx - mn; checks.push([sp <= 5 ? 'ok' : sp <= 10 ? 'warn' : 'crit', 'Temperaturas del pack', `${fmt(mn, 0)}–${fmt(mx, 0)} °C (dispersión ${fmt(sp, 0)} °C)`, sp <= 5 ? 'Bien' : 'Ojo']); }
+  const n = d.dtcs.length; checks.push([n ? 'crit' : (scan.dtc && scan.dtc.hex ? 'ok' : 'na'), 'Códigos de falla del BMS', n ? `${n} código(s) guardado(s)` : (scan.dtc && scan.dtc.hex ? 'Sin códigos' : 'No se pudieron leer (' + esc(scan.dtc ? scan.dtc.err || '' : '') + ')'), n ? 'Revisar' : (scan.dtc && scan.dtc.hex ? 'Limpio' : 'Sin dato')]);
+  if (scan.vehicle.km && d.batKm) { const diff = Math.abs(scan.vehicle.km - d.batKm); checks.push([diff < 3000 ? 'ok' : 'warn', 'Km de la batería vs tablero', `BMS ${d.batKm.toLocaleString('es-CL')} km · tablero ${scan.vehicle.km.toLocaleString('es-CL')} km${diff >= 3000 ? ' · no calzan: posible batería cambiada o tablero alterado (o el campo no aplica a la Kangoo)' : ''}`, diff < 3000 ? 'Calza' : 'Revisar']); }
+  return checks;
+}
+function tile(k, v, unit) { return `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${v}${unit ? `<small>${esc(unit)}</small>` : ''}</div></div>`; }
+function renderScan(scan) {
+  const d = scan.d || decode(scan);
+  $('results').hidden = false; $('demoTag').hidden = !scan.meta.demo;
+  if (d.sohValue !== undefined) {
+    const b = sohBand(d.sohValue); const cls = b >= 3 ? 'ok' : b >= 1 ? 'warn' : 'crit';
+    $('sohBig').innerHTML = `${fmt(d.sohValue, 1)}<small>%</small>`; $('sohSub').textContent = 'Fuente: ' + d.sohSource;
+    $('verdict').className = 'verdict ' + cls; $('verdictLabel').textContent = ['Mala', 'Preocupante', 'Aceptable', 'Buena', 'Excelente'][b];
+    $('bands').querySelectorAll('div').forEach((el, i) => el.classList.toggle('on', i === b));
+  } else { $('sohBig').innerHTML = '–'; $('sohSub').textContent = 'No decodificado'; $('verdict').className = 'verdict'; $('verdictLabel').textContent = 'Sin SOH'; $('bands').querySelectorAll('div').forEach(el => el.classList.remove('on')); }
+  const s = d.soh || {}; const others = [['2161 promedio', s.lbcAvg], ['2161 mínimo', s.lbcMin], ['trama 658', s.frame658]].filter(x => x[1] !== undefined);
+  $('sohNote').hidden = false;
+  $('sohNote').innerHTML = `<b>Versión 1 · por confirmar.</b> El SOH sale de la posición que usa el BMS Renault Z.E. (CanZE). Todos los candidatos: ${others.map(x => esc(x[0]) + ' = ' + (inR(x[1], 30, 105) ? fmt(x[1], 1) + ' %' : 'fuera de rango')).join(' · ') || 'ninguno respondió'}. Si no calzan entre sí o con la autonomía real (una 22 sana hace unos 120–130 km reales; una 33, unos 180–200), confía en la prueba en ruta.`;
+  $('checks').innerHTML = analyze(scan).map(([c, t, dsc, st]) => `<div class="c ${c}"><span class="ic">${c === 'ok' ? '✓' : c === 'na' ? '?' : '!'}</span><div><div>${esc(t)}</div><div class="d">${dsc}</div></div><span class="st">${esc(st)}</span></div>`).join('');
+  $('tiles').innerHTML = [
+    d.soc !== undefined ? tile('SOC', fmt(d.soc, 1), '%') : '', d.packV !== undefined ? tile('Voltaje pack', fmt(d.packV, 1), 'V') : '', d.deltaMv !== undefined ? tile('Δ celdas', d.deltaMv, 'mV') : '',
+    d.rangeKm !== undefined ? tile('Autonomía tablero', d.rangeKm, 'km') : '', d.temps.length ? tile('Temp. media', fmt(d.temps.reduce((a, b) => a + b, 0) / d.temps.length, 0), '°C') : ''].join('');
+  $('kvBat').innerHTML = kvRows([
+    ['Química / proveedor', d.chem || d.supplier || null], ['Celda máx', d.cellMax !== undefined ? `${fmt(d.cellMax, 3)} V (n.º ${d.cellMaxN})` : null], ['Celda mín', d.cellMin !== undefined ? `${fmt(d.cellMin, 3)} V (n.º ${d.cellMinN})` : null],
+    ['Km según la batería', d.batKm !== undefined ? d.batKm.toLocaleString('es-CL') + ' km' : null], ['kWh acumulados', d.batKwh !== undefined ? d.batKwh.toLocaleString('es-CL') + ' kWh' : null],
+    ['Cargas completas / parciales', d.fullCharges !== undefined ? `${d.fullCharges} / ${d.partCharges ?? '–'}` : null], ['12 V (según BMS)', d.v12 !== undefined ? fmt(d.v12, 2) + ' V' : null],
+    ['Energía disponible (trama 427, por confirmar)', d.availKwh !== undefined ? fmt(d.availKwh, 1) + ' kWh' : null], ['Aislación AT (por confirmar)', d.isoOhm !== undefined ? fmt(d.isoOhm / 1000, 0) + ' kΩ' : null], ['Serie BMS', d.serial || null, true], ['Software BMS', d.lbcSoft ? d.lbcSoft + ' · v' + d.lbcVer : null, true], ['Voltaje OBD (ELM)', scan.meta.obdVolt || null]]);
+  // celdas
+  if (d.cells.length) {
+    const cv = d.cells; const med = d.cellMed; const W = 720, H = 200, pad = 34; const dev = cv.map(v => v === null ? 0 : (v - med) * 1000); const m = Math.max(10, ...dev.map(Math.abs)); const bw = (W - pad) / cv.length;
+    let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Desviación de cada celda respecto de la mediana">`;
+    [-m, 0, m].forEach(t => { const y = H / 2 - (t / m) * (H / 2 - 12); svg += `<line class="${t === 0 ? 'zero' : 'grid'}" x1="${pad}" x2="${W}" y1="${y}" y2="${y}"/><text x="${pad - 4}" y="${y + 4}" text-anchor="end">${t > 0 ? '+' : ''}${Math.round(t)}</text>`; });
+    cv.forEach((v, i) => { if (v === null) return; const h = (dev[i] / m) * (H / 2 - 12); const y = h >= 0 ? H / 2 - h : H / 2; svg += `<rect x="${pad + i * bw + 0.5}" y="${y}" width="${Math.max(1, bw - 1)}" height="${Math.max(1, Math.abs(h))}" fill="var(${dev[i] >= 0 ? '--chart-pos' : '--chart-neg'})"><title>Celda ${i + 1}: ${v.toFixed(3)} V (${dev[i] >= 0 ? '+' : ''}${dev[i].toFixed(0)} mV)</title></rect>`; });
+    svg += `<text x="${pad}" y="${H - 2}">1</text><text x="${W - 4}" y="${H - 2}" text-anchor="end">${cv.length}</text></svg>`;
+    $('cellChartWrap').innerHTML = `<p class="muted small">mV respecto de la mediana (${fmt(med, 3)} V)</p>` + svg;
+    $('cellTableWrap').innerHTML = '<table><tr><th>Celda</th><th class="num">V</th><th class="num">mV vs mediana</th></tr>' + cv.map((v, i) => `<tr><td>${i + 1}</td><td class="num">${v === null ? '–' : v.toFixed(3)}</td><td class="num">${v === null ? '–' : ((v - med) * 1000).toFixed(0)}</td></tr>`).join('') + '</table>';
+  } else { $('cellChartWrap').innerHTML = '<p class="muted">Sin voltajes de celda.</p>'; $('cellTableWrap').innerHTML = ''; }
+  $('temps').innerHTML = d.temps.length ? d.temps.map((t, i) => `<div class="t${t > 40 ? ' hot' : ''}"><div class="k">Sensor ${i + 1}</div><div class="v">${fmt(t, 0)}°</div></div>`).join('') : '<p class="muted">Sin temperaturas.</p>';
+  $('dtcBox').innerHTML = d.dtcs.length ? d.dtcs.map(x => `<div class="d${x.status & 1 ? ' crit' : ''}"><code>${esc(x.code)}${x.ft ? '-' + esc(x.ft) : ''}</code> ${esc(x.desc || 'código del BMS')} <span class="muted small">· estado ${x.status.toString(16).toUpperCase().padStart(2, '0')}${x.status & 1 ? ' (activo)' : ''}</span></div>`).join('') : `<p class="muted">${scan.dtc && scan.dtc.hex ? 'Sin códigos guardados en el BMS.' : 'No se pudieron leer los códigos.'}</p>`;
+  $('rawBox').innerHTML = '<table><tr><th>Petición</th><th>Respuesta</th></tr>' + Object.entries(scan.raw).map(([g, r]) => `<tr><td class="mono">${g}</td><td class="mono">${esc(r.ok ? r.hex : '✗ ' + r.err)}</td></tr>`).join('') + (scan.dtc ? `<tr><td class="mono">${scan.dtc.req}</td><td class="mono">${esc(scan.dtc.hex || '✗ ' + scan.dtc.err)}</td></tr>` : '') + Object.entries(scan.free).map(([id, h]) => `<tr><td class="mono">trama ${id}</td><td class="mono">${esc(h || '– no se escuchó')}</td></tr>`).join('') + '</table>';
+  if (!renderScan.quiet) $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function kvRows(rows) { return rows.filter(r => r[1] !== null && r[1] !== undefined && r[1] !== '').map(r => `<span class="k">${esc(r[0])}</span><span class="v${r[2] ? ' mono' : ''}">${esc(r[1])}</span>`).join(''); }
+function summaryText(scan) {
+  const d = scan.d; const L = [`Kangoo Z.E. · ${scan.vehicle.plate || ''} · ${fmtDate(scan.meta.startedAt)}`];
+  L.push(`SOH BMS: ${d.sohValue !== undefined ? fmt(d.sohValue, 1) + ' % (' + d.sohSource + ')' : 'no decodificado'}`);
+  if (d.soc !== undefined) L.push(`SOC: ${fmt(d.soc, 1)} %`);
+  if (d.deltaMv !== undefined) L.push(`Celdas: ${d.cellCount}/96 · máx ${fmt(d.cellMax, 3)} V (#${d.cellMaxN}) · mín ${fmt(d.cellMin, 3)} V (#${d.cellMinN}) · Δ ${d.deltaMv} mV · pack ${fmt(d.packV, 1)} V`);
+  if (d.temps.length) L.push(`Temperaturas: ${d.temps.map(t => fmt(t, 0)).join(' / ')} °C`);
+  L.push(`DTC BMS: ${d.dtcs.length ? d.dtcs.map(x => x.code + (x.ft ? '-' + x.ft : '')).join(', ') : (scan.dtc && scan.dtc.hex ? 'ninguno' : 'no leídos')}`);
+  if (d.batKm !== undefined) L.push(`Km batería: ${d.batKm.toLocaleString('es-CL')}`);
+  return L.join('\n');
+}
+function loadHistory() { try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch (e) { return []; } }
+function saveHistory(scan) { try { const h = loadHistory(); h.unshift(scan); while (h.length > 15) h.pop(); localStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch (e) { /* sin almacenamiento */ } }
+
+// ───────────────────────────── Eventos ─────────────────────────────
+let connecting = false; let forceInFrame = false;
+const IN_FRAME = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+async function connectWith(tr) {
+  if (connecting) { toast('Ya hay una conexión en curso'); return; }
+  if (IN_FRAME && !forceInFrame && !(tr instanceof FakeTransport)) { $('btWarn').scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Abre la app sola primero'); return; }
+  connecting = true; $('btnConnect').disabled = true;
+  try {
+    $('connError').hidden = true; setConn('warn', 'Conectando…'); transport = tr;
+    await withTimeout(tr.connect(), 60000, 'La conexión Bluetooth no terminó en 60 s (ver registro en Avanzado)');
+    elm = new Elm(tr);
+    tr.onDisconnect = () => { setConn('crit', 'Desconectado'); elm = null; $('btnScan').disabled = true; $('btnDisconnect').hidden = true; $('btnConnect').hidden = false; };
+    setConn('warn', 'Inicializando ELM…'); await withTimeout(elm.init(), 40000, 'El adaptador no terminó de inicializar en 40 s');
+    setConn('ok', tr.name); $('adapterInfo').hidden = false; $('adName').textContent = tr.name; $('adVer').textContent = elm.version || '–'; $('adVolt').textContent = elm.voltage || '–';
+    if (tr.device && tr.device.id) { try { localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: tr.device.id, name: tr.device.name || '' })); } catch (e) { /* nada */ } $('btnForget').hidden = false; }
+    $('btnScan').disabled = false; $('btnDisconnect').hidden = false; $('btnConnect').hidden = true; toast('Adaptador listo');
+  } catch (e) {
+    log('ERROR conexión: ' + e.message, 'err'); setConn('crit', 'Sin adaptador'); elm = null;
+    try { if (transport && transport.disconnect) await transport.disconnect(); } catch (e2) { /* nada */ }
+    transport = null; $('connError').hidden = false; $('connError').textContent = 'No se pudo conectar: ' + e.message; $('advDetails').open = true;
+  } finally { connecting = false; $('btnConnect').disabled = false; }
+}
+function showRemembered() { let r = null; try { r = JSON.parse(localStorage.getItem(DEVICE_KEY) || 'null'); } catch (e) { r = null; } const p = $('rememberedInfo'); p.hidden = !r; $('btnForget').hidden = !r; if (r) p.textContent = `Adaptador recordado: ${r.name || 'sin nombre'}`; }
+$('btnConnect').addEventListener('click', () => connectWith(new BleTransport()));
+$('btnDemo').addEventListener('click', () => connectWith(new FakeTransport()));
+$('btnForget').addEventListener('click', () => { try { localStorage.removeItem(DEVICE_KEY); } catch (e) { /* nada */ } showRemembered(); toast('Adaptador olvidado'); });
+$('btnDisconnect').addEventListener('click', async () => { if (transport) await transport.disconnect(); transport = null; elm = null; setConn('', 'Sin adaptador'); $('btnScan').disabled = true; $('btnDisconnect').hidden = true; $('btnConnect').hidden = false; $('adapterInfo').hidden = true; });
+$('btnScan').addEventListener('click', runScan);
+$('btnCancel').addEventListener('click', () => { cancelFlag = true; });
+$('btnCellTable').addEventListener('click', () => { const t = $('cellTableWrap'); t.hidden = !t.hidden; $('cellChartWrap').hidden = !t.hidden; $('btnCellTable').textContent = t.hidden ? 'Ver tabla' : 'Ver gráfico'; });
+$('btnCopySummary').addEventListener('click', () => { if (currentScan) copyText(summaryText(currentScan), 'Resumen'); });
+$('btnCopyJson').addEventListener('click', () => { if (currentScan) copyText(JSON.stringify(currentScan, null, 1), 'JSON'); });
+$('btnShare').addEventListener('click', async () => { if (!currentScan) return; try { await navigator.share({ title: 'Kangoo Z.E. · batería', text: summaryText(currentScan) + '\n\n' + JSON.stringify(currentScan) }); } catch (e) { /* cancelado */ } });
+$('btnCopyLog').addEventListener('click', () => copyText(logLines.map(l => l.t.toTimeString().slice(0, 8) + ' ' + l.txt).join('\n'), 'Registro'));
+$('btnClearLog').addEventListener('click', () => { logLines.length = 0; $('logBox').innerHTML = ''; });
+async function termSend(c) {
+  c = (c || '').trim().toUpperCase().replace(/\s+/g, ''); if (!c) return; if (!elm) { toast('Conecta primero'); return; }
+  try { if (c.startsWith('AT')) { await elm.cmd(c); elm.addr = null; elm.ecu = null; } else { const r = await elm.request('LBC', c, 3000); log(r.ok ? '= ' + hexOf(r.data) : '✗ ' + r.err, r.ok ? '' : 'err'); } } catch (e) { log(e.message, 'err'); }
+}
+$('termSend').addEventListener('click', () => termSend($('termIn').value));
+(function boot() {
+  showRemembered();
+  if (!navigator.bluetooth) { const w = $('btWarn'); w.hidden = false; w.innerHTML = `<b>Este navegador no expone Bluetooth.</b> Abre esta dirección en <b>Bluefy</b>: <span class="mono">${esc(location.href)}</span>`; }
+  else if (IN_FRAME) { const w = $('btWarn'); w.hidden = false; w.innerHTML = `<b>Abre la app en una pestaña propia</b>: dentro de un visor la conexión Bluetooth se queda pegada. <a href="${esc(location.href)}" target="_blank" rel="noopener">Abrir sola</a> · <a href="#" id="lnkForce">Intentar aquí igual</a>`; $('lnkForce').addEventListener('click', (e) => { e.preventDefault(); forceInFrame = true; toast('Intentando aquí'); }); }
+  const h = loadHistory(); if (h[0]) { currentScan = h[0]; try { renderScan.quiet = true; renderScan(h[0]); renderScan.quiet = false; } catch (e) { /* nada */ } }
+})();
+
+</script>
+</body>
+</html>
